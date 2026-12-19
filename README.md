@@ -11,7 +11,7 @@ No root required. Check your device, run shell commands, add a module zip and ta
 
 <a href="https://github.com/4crul/PratamaNext/raw/refs/heads/main/release/pratama-next.apk"><img src="https://img.shields.io/badge/DOWNLOAD-APK-2ea44f?style=for-the-badge&logo=android&logoColor=white" alt="Download APK"></a>
 &nbsp;
-<a href="https://youtube.com/@fourcrul"><img src="https://img.shields.io/badge/TUTORIAL-NYA-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Subscribe on YouTube @fourcrul"></a>
+<a href="https://youtu.be/oV7QZfl_b6g?si=18xJjWzP_tWqQxm8"><img src="https://img.shields.io/badge/TUTORIAL-NYA-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Subscribe on YouTube @fourcrul"></a>
 
 <br>
 
