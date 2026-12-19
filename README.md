@@ -258,6 +258,7 @@ four.script('install')    // run a 4script block, returns a Promise
 four.blocks()             // block names, e.g. ['install', 'remove']
 
 four.sh('ls /sdcard')     // run a shell command -> Promise({ out, code })
+four.sh('ls "$MODDIR/src"')   // module files: use $MODDIR in the shell, not /module
 four.run('ls /sdcard', function (text) { /* live output */ })
                           // streaming shell -> Promise(exitCode)
 four.kill()               // stop streaming commands started by this page
@@ -267,7 +268,7 @@ four.close()              // close the popup
 four.http(url, options)   // http/https request, returns a Promise
 
 four.storage              // "/storage"
-four.module               // "/module"
+four.module               // "/module" (alias for file commands only, see "Paths and limits")
 four.version              // "1.0"
 four.api                  // 1
 ```
@@ -327,6 +328,33 @@ An HTTP error status such as 404 still resolves, so check `r.status`. Responses 
 
 - Any other path is rejected by the file commands, and so is any path containing `..`.
 - `/storage`, `/storage/emulated`, `/storage/emulated/0` and the module folder itself can't be deleted, moved, renamed or overwritten. Their contents can.
+
+### Paths in shell commands
+
+`/module` is an alias that only the **file commands** understand (`four.copy`, `four.cat`, `extractzip` and the rest). It is not a real folder, so `four.sh('ls /module')` fails. Shell commands (`four.sh()`, `four.run()`, the `shell` module type and the Shell tab) see real paths instead.
+
+| | File commands (`four.*`, 4script) | Shell (`four.sh`, `four.run`, `install.sh`) |
+| --- | --- | --- |
+| Module folder | `/module/...` | `$MODDIR/...` |
+| Internal storage | `/sdcard/...` or `/storage/...` | `/sdcard/...` or any real path |
+
+`four.sh()` and `four.run()` start in the module folder and export `MODDIR` as its real path, which is `Android/data/com.fourcrul.pratama.next/files/modules/mXXXX`. Relative paths such as `src/pack.zip` work in that first shell, but not inside a script that you start from it, so pass `$MODDIR` to scripts as an argument or environment variable:
+
+```js
+four.sh('unzip -o "$MODDIR/src/pack.zip" -d /sdcard/Android/data/com.example.game/files/');
+four.sh('PACK="$MODDIR/src" sh "$MODDIR/src/worker.sh" start');
+```
+
+> [!NOTE]
+> The folder name `mXXXX` is new every time a module is added, and the old folder is deleted. Never hard-code it, and stop anything running from `$MODDIR` before you re-add a module.
+
+**Background processes.** `four.sh()` waits until the command's output closes, so a background process that keeps the output open makes the call hang. Detach it and redirect everything. The shell session may also be closed when the call returns, so start long-running work with `setsid` when it exists:
+
+```sh
+setsid nohup sh "$MODDIR/src/worker.sh" </dev/null >/dev/null 2>&1 &
+```
+
+Keep its state (pid, status) in a writable folder that is not inside `$MODDIR`, for example `/data/local/tmp/<name>`.
 
 ## Security model
 
@@ -402,6 +430,20 @@ The target already exists. Add `timpa` at the end of the line.
 <summary><b>"path harus diawali /storage, /sdcard atau /module"</b></summary>
 
 Every path in a file command must start with one of those three. Other absolute paths aren't accepted, but `four.sh()` can reach them.
+
+</details>
+
+<details>
+<summary><b>"No such file" for /module/... inside four.sh()</b></summary>
+
+`/module` only exists for file commands. In shell commands use `$MODDIR`, for example `four.sh('ls "$MODDIR/src"')`. See [Paths in shell commands](#paths-in-shell-commands).
+
+</details>
+
+<details>
+<summary><b>A background process stops, or "four.sh" never returns</b></summary>
+
+The process kept the shell's output open, or died with the session. Start it with `setsid nohup ... </dev/null >/dev/null 2>&1 &`. See [Paths in shell commands](#paths-in-shell-commands).
 
 </details>
 
