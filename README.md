@@ -226,7 +226,7 @@ remove:
 
 ### Commands
 
-Every `PATH`, `SRC` and `DST` must start with `/storage`, `/sdcard` or `/module`.
+Every `PATH`, `SRC` and `DST` must start with `/storage`, `/sdcard` or `/module`. (`spawn` takes a command instead.)
 
 | Command | Usage | Description |
 | --- | --- | --- |
@@ -246,6 +246,7 @@ Every `PATH`, `SRC` and `DST` must start with `/storage`, `/sdcard` or `/module`
 | `search` | `search NAME [DIR]` | Find files and folders by name (case-insensitive, max 200 results). Searches the module folder if `DIR` is omitted. |
 | `getfile` | `getfile PATH` | File contents as base64 (max 20 MB). |
 | `getdir` | `getdir PATH` | All files in a folder as JSON `{ "relative/path": "base64" }` (folder max 20 MB). |
+| `spawn` | `spawn COMMAND` | *(1.1+)* Run a shell command detached in the background. Returns its pid immediately. Takes a command, not a path. |
 
 Commands that read or write text (`cat`, `edit`, `addfile`) are limited to 4 MB.
 
@@ -258,7 +259,8 @@ four.script('install')    // run a 4script block, returns a Promise
 four.blocks()             // block names, e.g. ['install', 'remove']
 
 four.sh('ls /sdcard')     // run a shell command -> Promise({ out, code })
-four.sh('ls "$MODDIR/src"')   // module files: use $MODDIR in the shell, not /module
+four.sh('ls /module/src')   // 1.1+: /module works in shell too (1.0: use "$MODDIR/src")
+four.spawn('sh /module/src/w.sh') // 1.1+: detached background command -> Promise(pid)
 four.run('ls /sdcard', function (text) { /* live output */ })
                           // streaming shell -> Promise(exitCode)
 four.kill()               // stop streaming commands started by this page
@@ -268,7 +270,7 @@ four.close()              // close the popup
 four.http(url, options)   // http/https request, returns a Promise
 
 four.storage              // "/storage"
-four.module               // "/module" (alias for file commands only, see "Paths and limits")
+four.module               // "/module"
 four.version              // "1.0"
 four.api                  // 1
 ```
@@ -331,30 +333,42 @@ An HTTP error status such as 404 still resolves, so check `r.status`. Responses 
 
 ### Paths in shell commands
 
-`/module` is an alias that only the **file commands** understand (`four.copy`, `four.cat`, `extractzip` and the rest). It is not a real folder, so `four.sh('ls /module')` fails. Shell commands (`four.sh()`, `four.run()`, the `shell` module type and the Shell tab) see real paths instead.
+`/module` is an alias for the module's folder. **Since 1.1** it also works inside shell commands (`four.sh()`, `four.run()`, `four.spawn()`): the app replaces it with the real path before the command runs, in any quoting.
+
+```js
+four.sh('ls /module/src');
+four.sh('unzip -o "/module/src/pack.zip" -d /sdcard/Android/data/com.example.game/files/');
+```
+
+**On 1.0** the shell does not know `/module`, so `four.sh('ls /module')` fails. Use `$MODDIR` instead. It is exported by every shell command on all versions and holds the real path, `Android/data/com.fourcrul.pratama.next/files/modules/mXXXX`.
 
 | | File commands (`four.*`, 4script) | Shell (`four.sh`, `four.run`, `install.sh`) |
 | --- | --- | --- |
-| Module folder | `/module/...` | `$MODDIR/...` |
+| Module folder | `/module/...` | `$MODDIR/...` (all versions), `/module/...` (1.1+) |
 | Internal storage | `/sdcard/...` or `/storage/...` | `/sdcard/...` or any real path |
 
-`four.sh()` and `four.run()` start in the module folder and export `MODDIR` as its real path, which is `Android/data/com.fourcrul.pratama.next/files/modules/mXXXX`. Relative paths such as `src/pack.zip` work in that first shell, but not inside a script that you start from it, so pass `$MODDIR` to scripts as an argument or environment variable:
+Notes:
 
-```js
-four.sh('unzip -o "$MODDIR/src/pack.zip" -d /sdcard/Android/data/com.example.game/files/');
-four.sh('PACK="$MODDIR/src" sh "$MODDIR/src/worker.sh" start');
-```
+- The replacement only touches `/module` when it stands alone as a path, so `/system/module/x`, `/data/adb/modules` and `$(pwd)/module` are left alone. It is plain text replacement, so a literal `"/module/x"` that you `echo` into a file is replaced too.
+- `four.sh()` and `four.run()` start in the module folder, so `src/pack.zip` also works in that first shell. A script you start from it does not inherit that, so pass `$MODDIR` (or `/module/...`) as an argument or environment variable.
+- The folder name `mXXXX` is new every time a module is added, and the old folder is deleted. Never hard-code it, and stop anything running from the module folder before you re-add the module.
 
 > [!NOTE]
-> The folder name `mXXXX` is new every time a module is added, and the old folder is deleted. Never hard-code it, and stop anything running from `$MODDIR` before you re-add a module.
+> `/sdcard/...` shell paths and file-command paths behave the same, so you can mix them freely.
 
-**Background processes.** `four.sh()` waits until the command's output closes, so a background process that keeps the output open makes the call hang. Detach it and redirect everything. The shell session may also be closed when the call returns, so start long-running work with `setsid` when it exists:
+**Background processes.** `four.sh()` waits until the command's output closes, so a plain `cmd &` that keeps the output open makes the call hang, and the shell session may be closed when the call returns. Since 1.1 use `four.spawn()` (or the 4script command `spawn`): it starts the command fully detached (`setsid nohup`, no input, no output) and returns its pid at once.
+
+```js
+four.spawn('sh /module/src/worker.sh start').then(function (pid) { /* pid as string */ });
+```
+
+On 1.0, detach it yourself:
 
 ```sh
 setsid nohup sh "$MODDIR/src/worker.sh" </dev/null >/dev/null 2>&1 &
 ```
 
-Keep its state (pid, status) in a writable folder that is not inside `$MODDIR`, for example `/data/local/tmp/<name>`.
+Keep a background process's state (pid, status) in a writable folder that is not inside the module folder, for example `/data/local/tmp/<name>`, because adding the module again deletes the folder.
 
 ## Security model
 
@@ -436,14 +450,14 @@ Every path in a file command must start with one of those three. Other absolute 
 <details>
 <summary><b>"No such file" for /module/... inside four.sh()</b></summary>
 
-`/module` only exists for file commands. In shell commands use `$MODDIR`, for example `four.sh('ls "$MODDIR/src"')`. See [Paths in shell commands](#paths-in-shell-commands).
+You are on version 1.0, where `/module` only exists for file commands. Update to 1.1, or use `$MODDIR` in shell commands, for example `four.sh('ls "$MODDIR/src"')`. See [Paths in shell commands](#paths-in-shell-commands).
 
 </details>
 
 <details>
 <summary><b>A background process stops, or "four.sh" never returns</b></summary>
 
-The process kept the shell's output open, or died with the session. Start it with `setsid nohup ... </dev/null >/dev/null 2>&1 &`. See [Paths in shell commands](#paths-in-shell-commands).
+The process kept the shell's output open, or died with the session. Start it with `four.spawn()` (1.1+), or on 1.0 with `setsid nohup ... </dev/null >/dev/null 2>&1 &`. See [Paths in shell commands](#paths-in-shell-commands).
 
 </details>
 
