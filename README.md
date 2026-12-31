@@ -5,7 +5,7 @@
 # Pratama Next
 
 **A Shizuku shell and module runner for Android.**<br>
-No root required. Check your device, run shell commands, add a module zip and tap **Run**.
+No root required. Check your device, run shell commands, run module zips, keep them working in the background and update in one tap.
 
 <br>
 
@@ -15,12 +15,12 @@ No root required. Check your device, run shell commands, add a module zip and ta
 
 <br>
 
-![Android](https://img.shields.io/badge/Android-6.0%2B-3DDC84?logo=android&logoColor=white)
+![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)
 ![Requires Shizuku](https://img.shields.io/badge/requires-Shizuku-6d4aff)
-![Version](https://img.shields.io/badge/version-1.0-blue)
+![Version](https://img.shields.io/badge/version-2.1-blue)
 ![Package](https://img.shields.io/badge/package-com.fourcrul.pratama.next-lightgrey)
 
-[Overview](#overview) · [Installation](#installation) · [Usage](#usage) · [Architecture](#architecture) · [Writing modules](#writing-modules) · [4script reference](#4script-reference) · [Security](#security-model) · [Troubleshooting](#troubleshooting)
+[Overview](#overview) · [Installation](#installation) · [Usage](#usage) · [Architecture](#architecture) · [Writing modules](#writing-modules) · [API reference](#api-reference) · [Security](#security-model) · [Troubleshooting](#troubleshooting)
 
 </div>
 
@@ -28,11 +28,13 @@ No root required. Check your device, run shell commands, add a module zip and ta
 
 <table>
   <tr>
-    <td width="33%" align="center"><img src="img/ss1.jpg" width="100%" alt="Info tab"></td>
-    <td width="33%" align="center"><img src="img/ss2.jpg" width="100%" alt="Shell tab"></td>
-    <td width="33%" align="center"><img src="img/ss3.jpg" width="100%" alt="Module tab"></td>
+    <td width="25%" align="center"><img src="img/ss1.jpg" width="100%" alt="Start Up tab"></td>
+    <td width="25%" align="center"><img src="img/ss2.jpg" width="100%" alt="Info tab"></td>
+    <td width="25%" align="center"><img src="img/ss3.jpg" width="100%" alt="Shell tab"></td>
+    <td width="25%" align="center"><img src="img/ss4.jpg" width="100%" alt="Module tab"></td>
   </tr>
   <tr>
+    <td align="center"><sub><b>Start Up</b></sub></td>
     <td align="center"><sub><b>Info</b></sub></td>
     <td align="center"><sub><b>Shell</b></sub></td>
     <td align="center"><sub><b>Module</b></sub></td>
@@ -41,64 +43,76 @@ No root required. Check your device, run shell commands, add a module zip and ta
 
 ## Overview
 
-Pratama Next has three tabs. **Info** shows your device. **Shell** is a terminal that runs through Shizuku. **Module** runs zip packages made by script authors. Everything that touches files goes through a persistent `rish` shell, so Android's storage restrictions (including `Android/data`) don't get in the way.
+Pratama Next has four tabs. **Start Up** connects Shizuku step by step. **Info** shows your device. **Shell** is a terminal that runs through Shizuku. **Module** runs zip packages made by script authors.
 
 | | |
 | --- | --- |
-| **Shizuku-powered** | Commands run through a long-lived `rish` shell. Status shows in the header chip: `Rish ready`, `Mengecek...` or `Rish off`. |
+| **Shizuku-powered** | Commands run through `rish`, plus a small local Pratama server. Status shows in the header chip: `Rish Ready` or `Rish off`. |
 | **Device info** | Chipset, process node, GPU, model, RAM, storage, Android version, API level, architecture and uptime. |
-| **Shell tab** | A terminal with command history, a path picker, a stop button for running commands, and a working directory that follows `cd`. |
-| **Modules** | A module is a zip with a `config.sh`. Three types: `web-shell` (a web page), `shell` (install and uninstall scripts) and `web-app` (a page pinned to your home screen). |
-| **4script** | A small scripting language with 16 file commands: copy, move, edit, extract zip, make zip, search and more. |
-| **Runs in the background** | A foreground service keeps the app and the `rish` shell alive. Tap **Keluar** in the notification to stop it. |
-| **Online modules** | Module pages can send `http` and `https` requests with `fetch()` or `four.http()`. |
-| **Crash report** | If the app crashed last time, the next launch shows the stack trace with **Copy** and **Lanjutkan** (continue) buttons. |
-| **Simple management** | Add, run, inspect and delete modules from the Module tab. Delete needs a second tap to confirm. |
+| **Shell tab** | Multi-line commands, file and folder picker, Clear and Stop buttons, a working directory that follows `cd`, and a log that survives reopening the screen. |
+| **Modules** | A zip with a `config.sh`. Three types: `web-shell`, `shell` and `web-app`. |
+| **Background** | A notification appears only while something needs to keep running: a command, an open module or an app update. |
+| **Detached jobs** | `four.bg()` starts a job that keeps running after the app is closed. |
+| **In-app update** | Tap **Update** to check, download and install the newest APK. |
+| **Crash report** | After a crash, the next launch shows the stack trace with a copy button. |
 
 ## Installation
 
 **Requirements**
 
-- Android 6.0 (API 23) or newer. The APK declares a minimum of Android 5.0, but Shizuku itself needs 6.0.
-- [Shizuku](https://shizuku.rikka.app) installed and **running** (via wireless debugging, ADB or root)
+- Android 7.0 (API 24) or newer
+- [Shizuku](https://shizuku.rikka.app) installed and **running** (wireless debugging, ADB or root)
 
 **Steps**
 
 1. Download the APK from [`release/`](release) and install it.
 2. Start Shizuku.
-3. Open Pratama Next and allow it in Shizuku when asked.
+3. Open Pratama Next, go to **Start Up** and tap **Izinkan**, then allow it in Shizuku.
+4. Tap **Aktifkan** on **Wake lock** to lower the chance of being killed in the background.
+5. On Android 13+, allow notifications when asked.
 
 ## Usage
 
-1. Check the chip in the header. **`Rish ready`** means you're good to go. If it shows `Rish off`, start Shizuku and tap the chip to check again. Returning from the Shizuku app checks automatically. Long-press the chip to open Shizuku.
-2. **Info** tab: read your device details.
-3. **Shell** tab: type a command and press Enter. The folder button inserts a path, the square button stops a running command, the trash button clears the screen. `clear` also works.
-4. **Module** tab: tap **Tambah module**, pick a module zip, then tap **Run**.
+1. **Start Up:** open Shizuku, grant access and enable the wake lock. The header chip shows **`Rish Ready`** when connected. Tap the chip to check again, long-press it to open Shizuku.
+2. **Info:** read your device details.
+3. **Shell:** type a command and tap the send button. The keyboard's Enter adds a new line, so you can run several commands at once. The folder button picks a file or folder, the trash button clears the log, and Stop appears while a command is running.
+4. **Module:** tap **Tambah module**, pick a zip, then tap **Run**. To remove one, tap **Hapus**, then `Yakin?` within 3 seconds.
 
-To remove a module, tap **Hapus**. The button changes to `Yakin?`. Tap it again within 3 seconds to confirm. The **i** button shows the module's details.
+### Updating the app
 
-The **i** button in the header shows the app version and links to the WhatsApp channel, YouTube and GitHub.
+Tap the **i** button in the header, then **Update**. The app asks `4crul.vercel.app` for the latest version. If it is newer, the APK is downloaded from this repository and installed through Shizuku. The app may close during installation; open it again when it's done.
 
 > [!WARNING]
-> Deleting a module only removes it from the app. Files it already placed on your device stay there. Run the module's uninstall action first if it has one.
+> Deleting a module does not remove files it already placed on your device, and does not stop its `four.bg()` jobs. Uninstall and stop them first.
+
+### Running in the background
+
+| Situation | What happens |
+| --- | --- |
+| Command running, module open or update in progress | A notification is shown and the app holds a wake lock. |
+| Nothing running | No notification. |
+| Module closed with the close button | Its streaming commands are stopped. `four.bg()` jobs keep running. |
+| Job started with `four.bg()` | Runs detached from the app, until it finishes, is stopped, or the phone reboots. |
+
+On Android 15+, the system limits this kind of foreground service to about 6 hours per 24 hours while the app is in the background. Use `four.bg()` for long jobs. Some devices may still kill processes.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
     A[Module zip] --> B[App folder]
-    B --> C[Popup page]
-    C --> D[4script / four API]
+    B --> C[Module page]
+    C --> D[four API]
     D --> E[Command executor]
-    E --> F[Shizuku rish]
+    E --> F[Pratama server / Shizuku rish]
     F --> G[(Your device)]
 ```
 
-1. **Add.** The zip is extracted into the app's private external folder (`Android/data/com.fourcrul.pratama.next/files/modules/mXXXX`). It must contain `config.sh` at its root or inside a single top-level folder. Zips with `..` paths are rejected, and so is a `type` other than `web-shell`, `shell` or `web-app`.
-2. **Run.** The page is served from a virtual host, `https://mXXXX.module.local`. `web-shell` opens your page in a popup frame, `shell` opens a built-in terminal page, and `web-app` pins a shortcut to your home screen. `http`/`https` requests to other hosts go to the internet, but external web pages can't be opened inside the app.
-3. **Inject.** Before an HTML page is shown, the app extracts every `<4script>...</4script>` block, then injects the built-in engine. The page gets a global `four` object.
-4. **Execute.** A page calls `four.script('block')`, a file command such as `four.copy(...)`, or a shell command with `four.sh()` / `four.run()`. The command executor validates paths and runs the real command through the shell. The result returns as a JavaScript Promise.
-5. **Shell.** On launch the app copies `rish` and `rish_shizuku.dex` from its assets (the dex is replaced after every app update) and starts them as one shared session. It then runs `id -u`: a result of `2000` (shell) or `0` (root) means **Rish ready**. The check times out after 12 seconds. While ready, a watchdog pings the session every 20 seconds and restarts it if it died.
+1. **Add.** The zip is extracted to `Android/data/com.fourcrul.pratama.next/files/modules/mXXXX`. It needs `config.sh` at its root or inside one top-level folder. Zips with `..` paths or an unknown `type` are rejected.
+2. **Run.** The page is served from a virtual host, `https://mXXXX.module.local`.
+3. **Inject.** The built-in engine adds a global `four` object to every module page.
+4. **Execute.** File commands check their paths, then run through the shell. Results return as JavaScript Promises.
+5. **Shell.** The app starts `rish` and checks `id -u` (`2000` or `0` means ready). A watchdog checks the session every 5 seconds. A local server on `127.0.0.1`, protected by a private token, runs module commands as the Shizuku user.
 
 ## Writing modules
 
@@ -149,7 +163,7 @@ Icon and page paths are looked up as given, then under `src/` and `web/`.
 | Type | What Run does |
 | --- | --- |
 | `web-shell` | Opens a popup with the module's icon, name and author, and loads your `html` page inside it. |
-| `shell` | Opens a terminal page with **Install** and **Uninstall** buttons. They run `install.sh` and `uninstall.sh` from the module folder, and stream the output live. |
+| `shell` | Opens a terminal popup with **Install** and **Uninstall** buttons. They run `install.sh` and `uninstall.sh` from the module folder, and stream the output live. |
 | `web-app` | Pins a shortcut to your home screen (icon and `app` name from `config.sh`). Tapping the shortcut opens the page full screen, outside the main app. |
 
 Running any module needs `Rish ready`. A module whose `minver` is newer than the app is disabled and tells you which version it needs.
@@ -174,18 +188,14 @@ button{display:block;width:100%;height:48px;margin:10px 0;color:#fff;font:700 18
 <body>
 <button id="p">INSTALL</button><button id="c">REMOVE</button><div id="o">Ready.</div>
 
-<4script>
-install:
-  extractzip /module/src/pack.zip /sdcard/Download/demo timpa
-remove:
-  delete /sdcard/Download/demo
-</4script>
-
 <script>
 function go(n){
   var o=document.getElementById('o');
   o.textContent='Running '+n+'...';
-  four.script(n).then(
+  var job=n=='install'
+    ? four.extractzip('/module/src/pack.zip','/sdcard/Download/demo','timpa')
+    : four.delete('/sdcard/Download/demo');
+  job.then(
     function(){o.textContent=n+' done';four.toast(n+' done')},
     function(e){o.textContent='Failed: '+e.message}
   )
@@ -195,34 +205,22 @@ document.getElementById('c').onclick=function(){go('remove')};
 </script></body></html>
 ```
 
-When INSTALL is pressed, `extractzip` unpacks the zip bundled in the module into `/sdcard/Download/demo`, overwriting old files. REMOVE deletes that folder.
+When INSTALL is pressed, `four.extractzip()` unpacks the zip bundled in the module into `/sdcard/Download/demo`, overwriting old files. REMOVE deletes that folder.
 
 > **Tip:** build the zip so its folder structure matches the folder you want to write into.
 
 </details>
 
-## 4script reference
+## API reference
 
-### Syntax
+Every module page has a global `four` object. All file commands return a Promise.
 
-```
-// comment
-# also a comment
-
-install:
-  extractzip /module/src/pack.zip /sdcard/Download/demo timpa
-  addfile /sdcard/Download/demo/note.txt "line 1\nline 2" timpa
-
-remove:
-  delete /sdcard/Download/demo
+```js
+four.copy('/module/src/a.png', '/sdcard/Download/', 'timpa')
+  .then(function () { four.toast('Done'); });
 ```
 
-- **Blocks** are declared as `name:` on their own line (letters, digits, `_`, `-`). Lines below belong to that block until the next one starts. Lines before any block belong to a block named `main`.
-- **Execution order.** Steps run one at a time from the top. If a step fails, the block stops and `four.script()` rejects with the error message.
-- **Comments** are lines starting with `//` or `#`.
-- **Arguments** are separated by spaces. Wrap an argument containing spaces in double quotes. Inside quotes, `\n` is a newline.
-- **`timpa`** (or `overwrite`) at the end of a line allows overwriting existing files. Without it, commands that write to an existing path fail with `sudah ada (pakai timpa)`. `extractzip` is the exception: without `timpa` it skips existing files instead of failing.
-- Command names are case-insensitive. Paths and file names are case-sensitive.
+Add `timpa` (or `overwrite`) as the last argument to replace existing files.
 
 ### Commands
 
@@ -247,51 +245,41 @@ Every `PATH`, `SRC` and `DST` must start with `/storage`, `/sdcard` or `/module`
 | `getfile` | `getfile PATH` | File contents as base64 (max 20 MB). |
 | `getdir` | `getdir PATH` | All files in a folder as JSON `{ "relative/path": "base64" }` (folder max 20 MB). |
 
+Result types: `list` and `search` return an array, `info` and `getdir` return an object, `exists` returns a boolean, and the rest return a string.
+
 Commands that read or write text (`cat`, `edit`, `addfile`) are limited to 4 MB.
 
 ### JavaScript API
 
-Every module page has a global `four` object:
-
 ```js
-four.script('install')    // run a 4script block, returns a Promise
-four.blocks()             // block names, e.g. ['install', 'remove']
+four.sh('ls /sdcard')                 // Promise({ out, code })
+four.run('ping -c 4 1.1.1.1', function (t) {})  // live output -> Promise(exitCode)
+four.kill()                           // stop this page's streaming commands
 
-four.sh('ls /sdcard')     // run a shell command -> Promise({ out, code })
-four.sh('ls "$MODDIR/src"')   // module files: use $MODDIR in the shell, not /module
-four.run('ls /sdcard', function (text) { /* live output */ })
-                          // streaming shell -> Promise(exitCode)
-four.kill()               // stop streaming commands started by this page
+four.bg('job1', 'sh ./worker.sh')     // detached background job
+four.bgrunning('job1')                // Promise(true / false)
+four.bgstop('job1')                   // stop the job
 
-four.toast('Hello')       // native Android toast
-four.close()              // close the popup
-four.http(url, options)   // http/https request, returns a Promise
+four.dex('com.example.Main', 'arg')   // run a class from src/*.dex via app_process
 
-four.storage              // "/storage"
-four.module               // "/module" (alias for file commands only, see "Paths and limits")
-four.version              // "1.0"
-four.api                  // 1
+four.toast('Hello')
+four.close()
+four.http(url, options)               // Promise({ status, headers, body })
+four.storage                          // "/storage"
+four.module                           // "/module" (file commands only)
+four.version                          // "1.0"
+four.api                              // 1
 ```
 
-Every file command in the table is also a function returning a Promise, with the same arguments as in 4script:
+### Background jobs
 
-```js
-four.exists('/sdcard/Download/file.bin').then(function (found) {
-  // found: true / false
-});
+`four.bg(name, command)` copies the module to `/data/local/tmp/pnext/<name>` and runs the command from that copy, with `MODDIR` pointing to it. Output goes to `out.log`. Names may use letters, numbers, `_` and `-`. Starting a name again restarts it.
 
-four.list('/sdcard/Download').then(function (lines) {
-  // lines: array of names
-});
+To stop every job from the Shell tab:
 
-four.info('/sdcard/Download').then(function (i) {
-  // i: { name, type, size, mtime }
-});
-
-four.copy('/module/src/a.png', '/sdcard/Download/', 'timpa');
+```sh
+sh /data/local/tmp/pnext/stop.sh
 ```
-
-Result types: `list` and `search` return an array of strings, `info` and `getdir` return an object, `exists` returns a boolean, and everything else returns a string.
 
 ### Internet requests
 
@@ -333,7 +321,7 @@ An HTTP error status such as 404 still resolves, so check `r.status`. Responses 
 
 `/module` is an alias that only the **file commands** understand (`four.copy`, `four.cat`, `extractzip` and the rest). It is not a real folder, so `four.sh('ls /module')` fails. Shell commands (`four.sh()`, `four.run()`, the `shell` module type and the Shell tab) see real paths instead.
 
-| | File commands (`four.*`, 4script) | Shell (`four.sh`, `four.run`, `install.sh`) |
+| | File commands (`four.*`) | Shell (`four.sh`, `four.run`, `install.sh`) |
 | --- | --- | --- |
 | Module folder | `/module/...` | `$MODDIR/...` |
 | Internal storage | `/sdcard/...` or `/storage/...` | `/sdcard/...` or any real path |
@@ -348,22 +336,17 @@ four.sh('PACK="$MODDIR/src" sh "$MODDIR/src/worker.sh" start');
 > [!NOTE]
 > The folder name `mXXXX` is new every time a module is added, and the old folder is deleted. Never hard-code it, and stop anything running from `$MODDIR` before you re-add a module.
 
-**Background processes.** `four.sh()` waits until the command's output closes, so a background process that keeps the output open makes the call hang. Detach it and redirect everything. The shell session may also be closed when the call returns, so start long-running work with `setsid` when it exists:
-
-```sh
-setsid nohup sh "$MODDIR/src/worker.sh" </dev/null >/dev/null 2>&1 &
-```
-
-Keep its state (pid, status) in a writable folder that is not inside `$MODDIR`, for example `/data/local/tmp/<name>`.
+For long-running work, use [`four.bg()`](#background-jobs).
 
 ## Security model
 
 - **File commands** can reach `/storage`, `/sdcard` and `/module`, nothing else.
 - **Shell commands are not limited.** `four.sh()`, `four.run()`, the `shell` module type and the Shell tab run as the Shizuku user (`shell`, or `root` if Shizuku runs as root), with no path restrictions.
+- **Background jobs.** `four.bg()` jobs keep running after the app is closed or removed, until stopped or rebooted.
 - **Network access.** Module pages can use the internet, including unencrypted `http`. A module can therefore read files and send them to any server.
 - **No external pages.** Web pages from other hosts can't be opened in the app, neither as the main page nor in a frame (so embeds such as YouTube won't load). Remote JavaScript that a module includes does run with the same access as the module.
 - **Safe extraction.** Zips with `..` path entries are rejected, both when adding a module and in `extractzip`.
-- **Permissions.** `INTERNET` for module requests, the Shizuku API permission, `FOREGROUND_SERVICE` and `WAKE_LOCK` to keep the shell alive in the background, and `INSTALL_SHORTCUT` for `web-app` shortcuts on older Android versions.
+- **Permissions.** `INTERNET` for module requests, the Shizuku API permission, foreground service, notification, wake lock and battery optimization permissions for background work, package visibility and network state, and `INSTALL_SHORTCUT` for `web-app` shortcuts.
 
 > [!CAUTION]
 > Modules can change files on your device and can go online. Only run modules from authors you trust, and use them at your own risk. Pratama Next is only the bridge. The content of a module is the responsibility of whoever made it.
@@ -441,9 +424,16 @@ Every path in a file command must start with one of those three. Other absolute 
 </details>
 
 <details>
-<summary><b>A background process stops, or "four.sh" never returns</b></summary>
+<summary><b>A process stops in the background</b></summary>
 
-The process kept the shell's output open, or died with the session. Start it with `setsid nohup ... </dev/null >/dev/null 2>&1 &`. See [Paths in shell commands](#paths-in-shell-commands).
+Enable **Wake lock** in Start Up and allow notifications. For long jobs use `four.bg()` and check `/data/local/tmp/pnext/<name>/out.log`.
+
+</details>
+
+<details>
+<summary><b>"Gagal update"</b></summary>
+
+Check your internet connection and make sure the chip shows `Rish Ready`, then try again. You can also download the APK manually.
 
 </details>
 
@@ -458,7 +448,7 @@ If the previous run crashed, the next launch shows the stack trace first. Tap **
 
 ```
 .
-├── release/               ready-to-install APK
+├── release/               APK and VERSION file
 └── img/                   icon and screenshots used in this README
 ```
 
@@ -467,9 +457,9 @@ If the previous run crashed, the next launch shows the stack trace first. Tap **
 | | |
 | --- | --- |
 | Package | `com.fourcrul.pratama.next` |
-| Version | 1.0 |
-| Min SDK | 21 (Shizuku itself needs Android 6.0+) |
-| Target SDK | 29 |
+| Version | 2.1 |
+| Min SDK | 24 (Android 7.0) |
+| Target SDK | 37 |
 
 <br>
 
